@@ -21,8 +21,14 @@ plt.rcParams.update({
 
 COLORS = {"wave_height (m)": "#1f77b4", "wave_period (s)": "#2ca02c",
           "wind_speed_10m (m/s)": "#d62728", "ocean_current_velocity (m/s)": "#9467bd"}
-LABELS = {"wave_height (m)": "Wave Height (m)", "wave_period (s)": "Wave Period (s)",
-          "wind_speed_10m (m/s)": "Wind Speed 10m (m/s)", "ocean_current_velocity (m/s)": "Ocean Current Velocity (m/s)"}
+import os
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.abspath(os.path.join(SCRIPT_DIR, "../../reports/Figures"))
+os.makedirs(OUT, exist_ok=True)
+
+# # 1. LOAD & PREP
+# # -----------------------------------------------------------------
+df = pd.read_csv(os.path.join(SCRIPT_DIR, "../../datasets/raw/final_sea_weather_data_combined.csv"))
 
 OUT = "/home/claude/eda_plots"
 
