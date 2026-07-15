@@ -1,0 +1,14 @@
+Vessel dataset cleaning report
+Original dataset size: 43 rows x 350 columns
+Original missing values: 12780
+Original duplicate rows: 0
+Removed duplicate columns: 56
+Removed columns count: 321
+Missing values handled: 558
+Rows removed as duplicates after selection: 0
+Rows flagged as IQR outliers: 52
+Final dataset size: 43 rows x 29 columns
+Converted numeric columns: ['Year Built', 'DWT', 'LOA', 'Beam', 'DEPTH', 'Design Draft', 'International GRT', 'International NRT', 'TPC', 'M/E Power', 'Consumption ECO', 'Consumption MSS', 'Speed ECO', 'Speed MSS']
+Outlier counts by column: {'speed_eco': 13, 'speed_mss': 12, 'm_e_power': 6, 'dwt': 17, 'design_draft': 4}
+Missing requested fields: ['Main Engine Power Output', 'ECO Speed at 83 RPM']
+Final variables list: ['vessel_name', 'imo_no', 'type', 'flag', 'year_built', 'dwt', 'total_capacity', 'loa', 'beam', 'depth', 'design_draft', 'international_grt', 'international_nrt', 'tpc', 'main_engine_type', 'm_e_power', 'main_engine_power_output', 'a_e_power', 'a_e_power_total', 'shaftgenerator', 'consumption_eco', 'consumption_mss', 'speed_eco', 'speed_mss', 'service_speed', 'eco_speed_at_83_rpm', 'propeller', 'bow_thruster', 'rudder']
