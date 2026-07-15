@@ -1,0 +1,55 @@
+﻿ README.md                                          |  48 ++
+ notebooks/member1_omesha/01_EDA_Fuel.ipynb         | 255 +++++++++++
+ notebooks/member1_omesha/clean_vessel_dataset.py   | 269 +++++++++++
+ .../cleaned_vessel_dataset_report.txt              |  14 +
+ .../member1_omesha/vessel_descriptive_analysis.py  | 508 +++++++++++++++++++++
+ outputs/EDA_Reports/correlation_matrix.xlsx        | Bin 0 -> 7493 bytes
+ outputs/EDA_Reports/data_types.xlsx                | Bin 0 -> 5441 bytes
+ outputs/EDA_Reports/dataset_summary.xlsx           | Bin 0 -> 5036 bytes
+ outputs/EDA_Reports/descriptive_statistics.xlsx    | Bin 0 -> 6114 bytes
+ outputs/EDA_Reports/frequency_tables.xlsx          | Bin 0 -> 9987 bytes
+ outputs/EDA_Reports/missing_values_summary.xlsx    | Bin 0 -> 5539 bytes
+ outputs/EDA_Reports/outlier_summary.xlsx           | Bin 0 -> 5482 bytes
+ outputs/EDA_Reports/skewness_kurtosis.xlsx         | Bin 0 -> 5653 bytes
+ outputs/EDA_Reports/variable_description.xlsx      | Bin 0 -> 5724 bytes
+ .../Categorical/engine_type_distribution.png       | Bin 0 -> 600376 bytes
+ outputs/Graphs/Categorical/top_10_flags.png        | Bin 0 -> 119224 bytes
+ .../Categorical/vessel_type_distribution.png       | Bin 0 -> 81948 bytes
+ outputs/Graphs/Correlation/correlation_heatmap.png | Bin 0 -> 832560 bytes
+ outputs/Graphs/Numerical/a_e_power_histogram.png   | Bin 0 -> 59660 bytes
+ .../Graphs/Numerical/a_e_power_total_histogram.png | Bin 0 -> 64284 bytes
+ outputs/Graphs/Numerical/beam_histogram.png        | Bin 0 -> 80975 bytes
+ .../Graphs/Numerical/consumption_eco_histogram.png | Bin 0 -> 82529 bytes
+ .../Graphs/Numerical/consumption_mss_histogram.png | Bin 0 -> 83837 bytes
+ outputs/Graphs/Numerical/depth_histogram.png       | Bin 0 -> 84548 bytes
+ .../Graphs/Numerical/design_draft_histogram.png    | Bin 0 -> 86235 bytes
+ outputs/Graphs/Numerical/dwt_histogram.png         | Bin 0 -> 79042 bytes
+ .../Numerical/eco_speed_at_83_rpm_histogram.png    | Bin 0 -> 72009 bytes
+ .../Numerical/international_grt_histogram.png      | Bin 0 -> 78387 bytes
+ .../Numerical/international_nrt_histogram.png      | Bin 0 -> 73841 bytes
+ outputs/Graphs/Numerical/loa_histogram.png         | Bin 0 -> 71850 bytes
+ outputs/Graphs/Numerical/m_e_power_histogram.png   | Bin 0 -> 59311 bytes
+ .../main_engine_power_output_histogram.png         | Bin 0 -> 72207 bytes
+ .../Graphs/Numerical/service_speed_histogram.png   | Bin 0 -> 64562 bytes
+ outputs/Graphs/Numerical/speed_eco_histogram.png   | Bin 0 -> 95156 bytes
+ outputs/Graphs/Numerical/speed_mss_histogram.png   | Bin 0 -> 82306 bytes
+ .../Graphs/Numerical/total_capacity_histogram.png  | Bin 0 -> 92258 bytes
+ outputs/Graphs/Numerical/tpc_histogram.png         | Bin 0 -> 80232 bytes
+ outputs/Graphs/Outliers/beam_boxplot.png           | Bin 0 -> 58733 bytes
+ .../Graphs/Outliers/consumption_eco_boxplot.png    | Bin 0 -> 56634 bytes
+ .../Graphs/Outliers/consumption_mss_boxplot.png    | Bin 0 -> 57579 bytes
+ outputs/Graphs/Outliers/depth_boxplot.png          | Bin 0 -> 41213 bytes
+ outputs/Graphs/Outliers/design_draft_boxplot.png   | Bin 0 -> 57274 bytes
+ outputs/Graphs/Outliers/dwt_boxplot.png            | Bin 0 -> 57191 bytes
+ .../Graphs/Outliers/international_grt_boxplot.png  | Bin 0 -> 76035 bytes
+ .../Graphs/Outliers/international_nrt_boxplot.png  | Bin 0 -> 59985 bytes
+ outputs/Graphs/Outliers/loa_boxplot.png            | Bin 0 -> 42601 bytes
+ outputs/Graphs/Outliers/speed_eco_boxplot.png      | Bin 0 -> 52205 bytes
+ outputs/Graphs/Outliers/speed_mss_boxplot.png      | Bin 0 -> 47524 bytes
+ outputs/Graphs/Outliers/total_capacity_boxplot.png | Bin 0 -> 68728 bytes
+ outputs/Graphs/Outliers/tpc_boxplot.png            | Bin 0 -> 52795 bytes
+ ...engine_power_vs_fuel_consumption_regression.png | Bin 0 -> 102959 bytes
+ outputs/Graphs/speed_vs_consumption.png            | Bin 0 -> 81306 bytes
+ outputs/company_cleaned.csv                        |  47 ++
+ rewrite_notebook.py                                | 247 ++++++++++
+ 54 files changed, 1388 insertions(+)
