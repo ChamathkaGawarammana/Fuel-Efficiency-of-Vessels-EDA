@@ -142,6 +142,13 @@ def process_file(filepath):
 
     # New segment starts where the time gap is too large (or at the first point)
     new_segment = (time_diff_hours > SEGMENT_GAP_HOURS) | time_diff_hours.isna()
+
+    # BOUNDARY FIX: the first point of every new segment was measured
+    # against the LAST point of the PREVIOUS segment (shift/diff run on
+    # the whole vessel file before segments are split). That cross-segment
+    # jump is not real travel within this segment, so it must be zeroed.
+    dist_km_clean = np.where(new_segment, 0, dist_km_clean)
+
     segment_id = new_segment.cumsum() - 1
 
     df["_segment_id"] = segment_id
