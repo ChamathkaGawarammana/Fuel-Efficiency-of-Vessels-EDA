@@ -81,12 +81,30 @@ folium.TileLayer(
 # Fallback option if you'd rather have a plain, guaranteed-free map instead:
 # m = folium.Map(location=[center_lat, center_lon], zoom_start=4, tiles='OpenStreetMap')
 
-for u, v, data in unique_edges:
+import searoute as sr
+
+def get_sea_path(lat1, lon1, lat2, lon2):
+    """Realistic sea-following path between two points, avoiding land.
+    Falls back to a straight line if searoute can't find a route (e.g.
+    a point too close to shore for its network)."""
+    try:
+        route = sr.searoute([lon1, lat1], [lon2, lat2])  # searoute uses [lon, lat]
+        coords = route['geometry']['coordinates']
+        return [[lat, lon] for lon, lat in coords]
+    except Exception:
+        return [[lat1, lon1], [lat2, lon2]]
+
+
+print("Computing sea-following paths (this replaces straight lines that could cross land)...")
+for i, (u, v, data) in enumerate(unique_edges):
     lat1, lon1 = G.nodes[u]['lat'], G.nodes[u]['lon']
     lat2, lon2 = G.nodes[v]['lat'], G.nodes[v]['lon']
     color = cost_to_color(data[WEIGHT_TO_VISUALIZE])
+    sea_path = get_sea_path(lat1, lon1, lat2, lon2)
+    if (i + 1) % 500 == 0:
+        print(f"  {i + 1}/{len(unique_edges)} routes computed...")
     folium.PolyLine(
-        locations=[[lat1, lon1], [lat2, lon2]],
+        locations=sea_path,
         color=color,
         weight=2,
         opacity=0.6,
@@ -107,7 +125,13 @@ example_start, example_end = random.sample(largest_list, 2)
 best_path, best_cost = find_path_dijkstra(G, example_start, example_end, weight=WEIGHT_TO_VISUALIZE)
 
 if best_path:
-    path_coords = [[G.nodes[n]['lat'], G.nodes[n]['lon']] for n in best_path]
+    # Build the sea-following path hop by hop, since the example route
+    # is itself a chain of individual edges through the graph
+    path_coords = []
+    for i in range(len(best_path) - 1):
+        lat1, lon1 = G.nodes[best_path[i]]['lat'], G.nodes[best_path[i]]['lon']
+        lat2, lon2 = G.nodes[best_path[i + 1]]['lat'], G.nodes[best_path[i + 1]]['lon']
+        path_coords.extend(get_sea_path(lat1, lon1, lat2, lon2))
     folium.PolyLine(
         locations=path_coords,
         color='#3498db',  # bright blue - stands out from the green/yellow/red network
