@@ -78,6 +78,15 @@ for _, row in df.iterrows():
 
 print(f"Graph built: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
 
+# Add reverse edges too - open ocean shipping lanes are generally sailable
+# in both directions, even if AIS only recorded a ship traveling it once,
+# one way. This fixes paths failing just because of recording direction.
+reverse_edges = [(v, u, dict(data)) for u, v, data in G.edges(data=True) if not G.has_edge(v, u)]
+for v, u, data in reverse_edges:
+    G.add_edge(v, u, **data)
+print(f"Added {len(reverse_edges)} reverse edges for bidirectional routing")
+print(f"Graph now: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
+
 # Quick connectivity check - how many separate "islands" exist in the network
 undirected_check = G.to_undirected()
 n_components = nx.number_connected_components(undirected_check)
@@ -199,7 +208,9 @@ def engineer_features(d):
     }
 
 
-def estimate_edge_fuel_cost(lat1, lon1, lat2, lon2, speed_knots, duration_hours):
+def build_edge_features(lat1, lon1, lat2, lon2, speed_knots):
+    """Build the engineered feature row for one edge - NO model call here,
+    that happens once for all edges together (see batch step below)."""
     heading = calculate_bearing(lat1, lon1, lat2, lon2)
     shaft_power = estimate_shaft_power(speed_knots)
 
@@ -216,18 +227,25 @@ def estimate_edge_fuel_cost(lat1, lon1, lat2, lon2, speed_knots, duration_hours)
         'Ship_SpeedThroughWater': speed_knots,
         **TYPICAL_CONDITIONS,
     }
-    engineered = engineer_features(raw_row)
-    X_new = pd.DataFrame([engineered])[feature_order]
-    fuel_rate = rf_model.predict(X_new)[0]  # metric tons/hour
-    return fuel_rate * duration_hours  # total estimated fuel for this edge
+    return engineer_features(raw_row)
 
 
-print("\nEstimating fuel cost for each edge (this may take a moment for many edges)...")
-for u, v, data in G.edges(data=True):
+print("\nBuilding features for all edges...")
+edge_list = list(G.edges(data=True))  # fixed order so results line up later
+feature_rows = []
+for u, v, data in edge_list:
     lat1, lon1 = G.nodes[u]['lat'], G.nodes[u]['lon']
     lat2, lon2 = G.nodes[v]['lat'], G.nodes[v]['lon']
     speed = data.get('avg_sog', 10.0)  # fallback if missing
-    data['fuel_cost_estimated'] = estimate_edge_fuel_cost(lat1, lon1, lat2, lon2, speed, data['duration_hours'])
+    feature_rows.append(build_edge_features(lat1, lon1, lat2, lon2, speed))
+
+print(f"Running ONE batched prediction for all {len(feature_rows)} edges...")
+X_all_edges = pd.DataFrame(feature_rows)[feature_order]
+fuel_rates = rf_model.predict(X_all_edges)  # metric tons/hour, one call for everything
+
+print("Assigning fuel costs back to the graph...")
+for (u, v, data), fuel_rate in zip(edge_list, fuel_rates):
+    data['fuel_cost_estimated'] = fuel_rate * data['duration_hours']
 
 print("Fuel cost estimation done - every edge now has 'fuel_cost_estimated' (metric tons).")
 
@@ -297,3 +315,26 @@ if __name__ == "__main__":
     path_astar, cost_astar = find_path_astar(G, start_example, end_example, weight='duration_hours')
     if path_astar:
         print(f"\nA* (fastest) found a path with {len(path_astar)} stops, total time: {cost_astar:.2f} hours")
+
+    # ============================================================
+    # Test several random pairs (within the largest connected piece)
+    # to see if fastest and lowest-fuel routes ever actually differ
+    # ============================================================
+    import random
+    random.seed(42)
+    largest_list = list(largest)
+    n_tests = 15
+    n_diverged = 0
+
+    print(f"\n--- Testing {n_tests} random pairs for fastest vs lowest-fuel divergence ---")
+    for _ in range(n_tests):
+        a, b = random.sample(largest_list, 2)
+        p_time, _ = find_path_dijkstra(G, a, b, weight='duration_hours')
+        p_fuel, _ = find_path_dijkstra(G, a, b, weight='fuel_cost_estimated')
+        if p_time and p_fuel:
+            same = p_time == p_fuel
+            if not same:
+                n_diverged += 1
+            print(f"{a} -> {b}: {'SAME route' if same else 'DIFFERENT routes'}")
+
+    print(f"\n{n_diverged} out of {n_tests} pairs had different fastest vs lowest-fuel routes.")
