@@ -83,15 +83,22 @@ folium.TileLayer(
 
 import searoute as sr
 
+_fallback_count = 0
+_fallback_errors_seen = {}  # error message -> count, so we can see patterns
+
 def get_sea_path(lat1, lon1, lat2, lon2):
     """Realistic sea-following path between two points, avoiding land.
     Falls back to a straight line if searoute can't find a route (e.g.
-    a point too close to shore for its network)."""
+    a point too close to shore, or an inland lake it doesn't cover)."""
+    global _fallback_count
     try:
         route = sr.searoute([lon1, lat1], [lon2, lat2])  # searoute uses [lon, lat]
         coords = route['geometry']['coordinates']
         return [[lat, lon] for lon, lat in coords]
-    except Exception:
+    except Exception as e:
+        _fallback_count += 1
+        err_msg = str(e)[:80]
+        _fallback_errors_seen[err_msg] = _fallback_errors_seen.get(err_msg, 0) + 1
         return [[lat1, lon1], [lat2, lon2]]
 
 
@@ -110,6 +117,12 @@ for i, (u, v, data) in enumerate(unique_edges):
         opacity=0.6,
         tooltip=f"{WEIGHT_TO_VISUALIZE}: {data[WEIGHT_TO_VISUALIZE]:.2f}",
     ).add_to(m)
+
+print(f"\n{_fallback_count}/{len(unique_edges)} edges fell back to a straight line.")
+if _fallback_errors_seen:
+    print("Error messages seen (and how often):")
+    for err, count in sorted(_fallback_errors_seen.items(), key=lambda x: -x[1]):
+        print(f"  [{count}x] {err}")
 
 
 # ============================================================
