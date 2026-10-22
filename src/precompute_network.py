@@ -12,6 +12,7 @@ Run this in the SAME folder as route_graph.py.
 import os
 import pickle
 import pandas as pd
+import networkx as nx
 import reverse_geocoder as rg
 from route_graph import (
     G, rf_model, feature_order, calculate_bearing,
@@ -25,7 +26,14 @@ N_HUBS = 30
 # STEP 1: Find the most-connected hub nodes - these are the real,
 # frequently-used shipping hubs in your data
 # ============================================================
-node_degree = dict(G.degree())
+# Only consider nodes in the SINGLE LARGEST connected piece of the network -
+# guarantees every pair of hubs picked below actually has a path between them
+undirected_check = G.to_undirected()
+largest_component = max(nx.connected_components(undirected_check), key=len)
+print(f"Largest connected component: {len(largest_component)} nodes "
+      f"(restricting hub selection to this group)")
+
+node_degree = {n: d for n, d in G.degree() if n in largest_component}
 top_hubs = sorted(node_degree, key=node_degree.get, reverse=True)[:N_HUBS]
 print(f"Top {N_HUBS} hub nodes identified by connection count")
 
@@ -55,39 +63,45 @@ for name, (node_id, degree) in sorted(place_to_best_node.items(), key=lambda x: 
     print(f"  {name}  -  {degree} connections  [{node_id}]")
 
 # ============================================================
-# STEP 3: Three weather scenarios - same values as your fuel
-# predictor app's Calm/Typical/Rough presets. Wind values are in
-# m/s here (converted to knots below, matching how the model trained).
+# STEP 3: Three weather scenarios, derived from REAL percentiles in
+# your training data (not assumed values): Calm = 10th percentile,
+# Typical = median, Rough = 90th percentile of actual recorded
+# conditions. Direction fields use the mean (direction doesn't have
+# a meaningful "calm vs rough" percentile the way intensity does).
 # ============================================================
-SCENARIOS = {
-    "Calm": {
-        'wind_speed': 2.0, 'wind_gusts': 3.0, 'wind_dir': 90,
-        'wave_height': 0.5, 'wave_dir': 90,
-        'swell_height': 0.4, 'swell_dir': 90,
-        'current_speed': 0.2, 'current_dir': 90,
-    },
-    "Typical": {
-        'wind_speed': 5.0, 'wind_gusts': 6.0, 'wind_dir': 85,
-        'wave_height': 1.5, 'wave_dir': 95,
-        'swell_height': 1.2, 'swell_dir': 100,
-        'current_speed': 0.5, 'current_dir': 180,
-    },
-    "Rough": {
-        'wind_speed': 15.0, 'wind_gusts': 20.0, 'wind_dir': 270,
-        'wave_height': 4.5, 'wave_dir': 280,
-        'swell_height': 3.5, 'swell_dir': 275,
-        'current_speed': 1.5, 'current_dir': 200,
-    },
-}
-
-# Wave/swell period columns aren't in the app's presets - use training
-# data averages for these, same approach as route_graph.py already used
 training_df = pd.read_csv(os.path.join(DATA_FOLDER, "engine_propulsion_weather_dataset.csv"))
+
+PERCENTILES = {"Calm": 10, "Typical": 50, "Rough": 90}
+
+def pct(col, p):
+    return training_df[col].quantile(p / 100)
+
+SCENARIOS = {}
+for scenario_name, p in PERCENTILES.items():
+    SCENARIOS[scenario_name] = {
+        'wind_speed': pct('Weather_WindSpeed10M', p),  # m/s, converted to knots later
+        'wind_gusts': pct('Weather_WindGusts10M', p),
+        'wind_dir': training_df['Weather_WindDirection10M'].mean(),
+        'wave_height': pct('Weather_WaveHeight', p),
+        'wave_dir': training_df['Weather_WaveDirection'].mean(),
+        'swell_height': pct('Weather_SwellWaveHeight', p),
+        'swell_dir': training_df['Weather_SwellWaveDirection'].mean(),
+        'current_speed': pct('Weather_OceanCurrentVelocity', p),
+        'current_dir': training_df['Weather_OceanCurrentDirection'].mean(),
+    }
+
+print("\nScenario values derived from real data percentiles:")
+for name, vals in SCENARIOS.items():
+    print(f"  {name} (p{PERCENTILES[name]}): wind={vals['wind_speed']:.1f} m/s, "
+          f"wave={vals['wave_height']:.2f} m, swell={vals['swell_height']:.2f} m")
+
+# Wave/swell period columns - use the median (50th percentile) regardless
+# of scenario, since period isn't strongly tied to "how rough" conditions are
 TYPICAL_PERIODS = {
-    'Weather_SwellWavePeakPeriod': training_df['Weather_SwellWavePeakPeriod'].mean(),
-    'Weather_SwellWavePeriod': training_df['Weather_SwellWavePeriod'].mean(),
-    'Weather_WavePeriod': training_df['Weather_WavePeriod'].mean(),
-    'Environment_SeaFloorDepth': training_df['Environment_SeaFloorDepth'].mean(),
+    'Weather_SwellWavePeakPeriod': training_df['Weather_SwellWavePeakPeriod'].median(),
+    'Weather_SwellWavePeriod': training_df['Weather_SwellWavePeriod'].median(),
+    'Weather_WavePeriod': training_df['Weather_WavePeriod'].median(),
+    'Environment_SeaFloorDepth': training_df['Environment_SeaFloorDepth'].median(),
 }
 
 
