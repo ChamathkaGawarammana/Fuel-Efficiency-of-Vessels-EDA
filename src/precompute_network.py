@@ -95,6 +95,39 @@ for name, vals in SCENARIOS.items():
     print(f"  {name} (p{PERCENTILES[name]}): wind={vals['wind_speed']:.1f} m/s, "
           f"wave={vals['wave_height']:.2f} m, swell={vals['swell_height']:.2f} m")
 
+# ============================================================
+# Power scaling per scenario - DERIVED FROM REAL DATA, not guessed.
+# Ships need more engine power to hold the SAME speed in rougher seas
+# ("added resistance in waves"). We measure this directly: compare
+# power-per-speed-cubed (removes the speed effect, isolating the
+# weather effect) between genuinely calm-recorded rows and genuinely
+# rough-recorded rows in your actual training data.
+# ============================================================
+_valid_speed = training_df['Ship_SpeedThroughWater'] > 1  # avoid near-zero speed blowing up the ratio
+_power_per_speed3 = (
+    training_df.loc[_valid_speed, 'Consumer_Total_ShaftPower']
+    / (training_df.loc[_valid_speed, 'Ship_SpeedThroughWater'] ** 3)
+)
+_wave_height_valid = training_df.loc[_valid_speed, 'Weather_WaveHeight']
+
+_wave_p10 = _wave_height_valid.quantile(0.10)
+_wave_p90 = _wave_height_valid.quantile(0.90)
+
+_typical_efficiency = _power_per_speed3.median()
+_calm_efficiency = _power_per_speed3[_wave_height_valid <= _wave_height_valid.quantile(0.33)].median()
+_rough_efficiency = _power_per_speed3[_wave_height_valid >= _wave_height_valid.quantile(0.67)].median()
+
+POWER_SCENARIO_MULTIPLIER = {
+    "Calm": _calm_efficiency / _typical_efficiency,
+    "Typical": 1.0,
+    "Rough": _rough_efficiency / _typical_efficiency,
+}
+
+print("\nPower scaling factors (derived from real data - how much more power")
+print("ships actually needed at comparable speeds in rough vs calm recorded conditions):")
+for name, factor in POWER_SCENARIO_MULTIPLIER.items():
+    print(f"  {name}: {factor:.3f}x baseline power")
+
 # Wave/swell period columns - use the median (50th percentile) regardless
 # of scenario, since period isn't strongly tied to "how rough" conditions are
 TYPICAL_PERIODS = {
@@ -105,9 +138,13 @@ TYPICAL_PERIODS = {
 }
 
 
-def build_scenario_features(lat1, lon1, lat2, lon2, speed_knots, scenario):
+def build_scenario_features(lat1, lon1, lat2, lon2, speed_knots, scenario, scenario_name):
     heading = calculate_bearing(lat1, lon1, lat2, lon2)
-    shaft_power = estimate_shaft_power(speed_knots)
+    # Base power estimate from the speed->power lookup, then scaled by
+    # how much more/less power THIS scenario's conditions actually
+    # require to hold that same speed (derived from real data above)
+    base_shaft_power = estimate_shaft_power(speed_knots)
+    shaft_power = base_shaft_power * POWER_SCENARIO_MULTIPLIER[scenario_name]
     raw_row = {
         'Consumer_Total_ShaftPower': shaft_power,
         'Propeller_Port_ShaftPower': shaft_power,
@@ -144,7 +181,7 @@ for scenario_name, scenario_weather in SCENARIOS.items():
         lat1, lon1 = G.nodes[u]['lat'], G.nodes[u]['lon']
         lat2, lon2 = G.nodes[v]['lat'], G.nodes[v]['lon']
         speed = data.get('avg_sog', 10.0)
-        feature_rows.append(build_scenario_features(lat1, lon1, lat2, lon2, speed, scenario_weather))
+        feature_rows.append(build_scenario_features(lat1, lon1, lat2, lon2, speed, scenario_weather, scenario_name))
 
     X_scenario = pd.DataFrame(feature_rows)[feature_order]
     fuel_rates = rf_model.predict(X_scenario)
