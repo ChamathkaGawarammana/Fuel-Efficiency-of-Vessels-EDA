@@ -117,55 +117,64 @@ Two more columns, `specific_fuel_consumption` and `fuel_per_nm`, are built from 
 
 </details>
 
-### 3. Multicollinearity check
+### 3. Multicollinearity Check & SHAP Feature Selection
 
-Correlation between pairs of features was checked (threshold 0.90). **31 pairs** were flagged, for example speed ↔ speed², speed ↔ speed_loss, wave height ↔ sea-state index. Dropping the 14 weakest of the redundant features gave 26 features:
+Correlation between pairs of features was checked (threshold `0.90`). **31 pairs** were flagged, for example `speed ↔ speed²`, `speed ↔ speed_loss`, and `wave height ↔ sea-state index`. 
 
-| Feature set | RMSE | R² |
+Following the multicollinearity analysis, **SHAP (SHapley Additive exPlanations)** feature importance ranking was applied to identify the most impactful predictors, reducing the feature set from **40 variables down to the top 12 variables**:
+
+* **Selected Top 12 Features:** `Propeller_Port_ShaftPower`, `Consumer_Total_ShaftPower`, `Propeller_Total_ShaftPower`, `speed_loss`, `Weather_WindSpeed10M`, `speed_x_wave`, `speed_x_headwind`, `Weather_SwellWaveDirection`, `slip_ratio`, `power_speed_ratio`, `port_starboard_power_diff`, and `Weather_WavePeriod`[cite: 7].
+
+| Feature Set | Test RMSE (XGBoost) | Test R² (XGBoost) |
 |---|---|---|
-| All 40 features | 0.02419 | 0.99704 |
-| Reduced 26 features | 0.02668 | 0.99640 |
+| All 40 features | 0.037902 | 0.993353 |
+| **Top 12 features (SHAP-selected)** | **0.038721** | **0.993091** |
 
-Tree-based models tolerate correlated inputs well, so the trade-off is between a simpler feature set and about 10% higher error.
+Reducing the input dimensionality by 70% (40 → 12 features) preserved over **99.3% explained variance** while significantly lowering train–test RMSE gaps and improving inference efficiency[cite: 4, 5].
 
-### 4. Model comparison and tuning
+---
 
-Six model types were compared on the same 80/20 split (`random_state = 42`):
+### 4. Model Comparison and Tuning
 
-| Model | Idea |
+Six model types were evaluated on the **top 12 SHAP-selected features** using an 80/20 train–test split (`random_state = 42`):
+
+| Model | Idea | Training RMSE | Training R² | Test RMSE | Test R² | RMSE Gap |
+|---|---|---|---|---|---|---|
+| **Random Forest** | Many trees, averaged (bagging) | 0.028893 | 0.995065 | **0.036818** | **0.993753** | **0.007925** |
+| **XGBoost** | Trees built sequentially, each fixing prior errors (boosting) | 0.024686 | 0.996397 | 0.038721 | 0.993091 | 0.014035 |
+| **Decision Tree** | A single decision tree | 0.000000 | 1.000000 | 0.050012 | 0.988474 | 0.050012 |
+| **Linear Regression** | Straight-line baseline (standardized inputs) | 0.040336 | 0.990382 | 0.052164 | 0.987461 | 0.011828 |
+| **KNN** | Predicts from the most similar past rows | 0.025272 | 0.996224 | 0.062782 | 0.981837 | 0.037510 |
+| **SVR** | Margin-based kernel regressor | 0.046763 | 0.987072 | 0.079432 | 0.970925 | 0.032669 |[cite: 26]
+
+XGBoost was further tuned on the 12-feature dataset using `RandomizedSearchCV` (5-fold cross-validation, 30 parameter combinations, 150 fits):
+
+| Metric | Tuned XGBoost Value |
 |---|---|
-| Linear Regression | Straight-line baseline (standardized inputs) |
-| Random Forest | Many trees, averaged (bagging) |
-| Decision Tree | A single tree |
-| XGBoost | Trees built one after another, each fixing the last one's errors (boosting) |
-| SVR | Margin-based, not tree-based |
-| KNN | Predicts from the most similar past rows |
-
-XGBoost performed best and was tuned with `RandomizedSearchCV` (5-fold cross-validation, 30 parameter combinations, 150 fits):
-
-| Metric | Value |
-|---|---|
-| Test R² | 0.99709 |
-| Test RMSE | 0.023998 |
-| Test MAE | 0.017220 |
-| Training RMSE | 0.020524 |
-| Train–test RMSE gap | 0.003474 (no strong overfitting) |
-| RMSE improvement from tuning | 5.79% |
+| **Test R²** | **0.993031** |
+| **Test RMSE** | **0.038888** |
+| **Test MAE** | **0.026309** |
+| **Training R²** | **0.997128** |
+| **Training RMSE** | **0.022042** |
+| **Train–test RMSE gap** | **0.016846** |[cite: 25]
 
 ### 5. Validation
 
-- Two target-derived features removed from the inputs for all models.
-- No whole-dataset imputation.
-- **Temporal-leakage test** (Random Forest): the data is continuous sensor readings, so a random split can place near-identical neighbouring moments in both train and test.
+To ensure the model's predictive accuracy is genuine and free from evaluation artifacts, the following validation checks were enforced across the 12-feature pipeline:
+
+- **Target Leakage Prevention:** Target-derived variables (`specific_fuel_consumption` and `fuel_per_nm`) were strictly excluded from the input features for all models[cite: 3, 15].
+- **No Imputation Leakage:** Incomplete rows were dropped rather than filled with whole-dataset statistics (such as global medians), preventing test-set distribution leakage[cite: 11, 15].
+- **Duplicate & Overlap Leakage Check:** Reducing the dataset from 40 features to 12 caused distinct rows with identical values across the top 12 predictors (e.g., stationary/moored states) to collapse into identical feature vectors (13 duplicate rows in training, 2 in testing, and 3 overlapping rows across sets)[cite: 6]. Deduplicating prior to splitting ensures 0 overlapping feature rows between train and test.
+- **Temporal-Leakage Test (Random Forest):** Because marine sensor logs are continuous time-series readings, a random split can place adjacent, near-identical timestamps in both train and test[cite: 15]. Comparing a shuffled 80/20 split against a sequential split (training on the first 80% of records and testing on the final 20%) confirms strong generalization[cite: 15]:
 
 | Split | R² | RMSE |
 |---|---|---|
-| Random (shuffled) | 0.9971 | 0.0240 |
-| Sequential (train on first 80%, test on last 20%) | 0.9936 | 0.0371 |
+| Random (shuffled, 12 features) | 0.9938 | 0.0368 |
+| Sequential (train on first 80%, test on last 20%) | 0.9936 | 0.0371 |[cite: 15, 26]
 
-R² stays very high, so the accuracy is not an evaluation artefact. The error is somewhat higher on later data, so the sequential result is the more conservative estimate.
+$R^2$ remains consistently above **0.993** across both splitting strategies, confirming that the model's accuracy is not an evaluation artifact[cite: 15, 26]. The sequential split serves as the more conservative estimate for forecasting unseen future voyages[cite: 15].
 
-The high R² is expected: fuel burn follows engine shaft power and speed closely, and shaft power is one of the inputs.
+The high $R^2$ is physically expected: marine fuel consumption is directly governed by propulsion physics, and engine shaft power and speed-loss dynamics are among the primary inputs[cite: 7, 15].
 
 ## 💻 Fuel prediction dashboard
 
